@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Central Limit Theorem</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #fff; color: #1a1a1a; padding: 24px; }
+  h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  p  { font-size: 13px; color: #666; margin-bottom: 20px; }
+  .grid { display: flex; gap: 12px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 130px; max-width: 160px; }
+  .col-title { font-size: 13px; font-weight: 600; color: #1a1a1a; }
+  .col-sub { font-size: 11px; color: #888; }
+  canvas { width: 100% !important; height: 130px !important; }
+  .arrow { font-size: 22px; color: #ccc; padding-top: 50px; }
+  .controls { display: flex; align-items: center; gap: 10px; margin: 16px 0 8px; font-size: 13px; color: #555; }
+  .controls input { flex: 1; }
+  .controls button { font-size: 12px; padding: 4px 14px; border: 1px solid #ddd; border-radius: 4px; cursor: pointer; background: #fafafa; }
+  .controls button:hover { background: #f0f0f0; }
+  .legend { display: flex; gap: 20px; justify-content: center; font-size: 12px; color: #666; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+</style>
+</head>
+<body>
+<h2>Central Limit Theorem</h2>
+<p>As sample size grows, the distribution of sample means becomes approximately normal — regardless of the original population shape.</p>
+
+<div class="grid">
+  <div class="col">
+    <div class="col-title">Population</div>
+    <div class="col-sub">Right-skewed</div>
+    <canvas id="c0"></canvas>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="col-title">n = 2</div>
+    <div class="col-sub">Still skewed</div>
+    <canvas id="c1"></canvas>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="col-title">n = 10</div>
+    <div class="col-sub">Getting normal</div>
+    <canvas id="c2"></canvas>
+  </div>
+  <div class="arrow">→</div>
+  <div class="col">
+    <div class="col-title">n = 30</div>
+    <div class="col-sub">Normal ✓</div>
+    <canvas id="c3"></canvas>
+  </div>
+</div>
+
+<div class="controls">
+  <span>Samples:</span>
+  <input type="range" min="200" max="5000" step="100" value="1000" id="nsamples">
+  <span id="nsamples-out" style="min-width:40px;font-weight:600;">1000</span>
+  <button onclick="runSim()">Resample ↗</button>
+</div>
+
+<div class="legend">
+  <span><span style="width:12px;height:12px;border-radius:2px;background:#3B8BD4;opacity:0.4;display:inline-block;"></span>sampling distribution</span>
+  <span><span style="width:12px;height:3px;background:#A32D2D;display:inline-block;border-radius:1px;"></span>normal curve</span>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+function skewedSample() {
+  let u = 0, v = 0;
+  while (!u) u = Math.random();
+  while (!v) v = Math.random();
+  return Math.exp(Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v) * 0.8 + 0.5);
+}
+function sampleMeans(N, n) {
+  return Array.from({length:N}, () => { let s=0; for(let i=0;i<n;i++) s+=skewedSample(); return s/n; });
+}
+function normalPDF(x, mu, sigma) {
+  return Math.exp(-0.5*((x-mu)/sigma)**2) / (sigma*Math.sqrt(2*Math.PI));
+}
+function histogram(data, bins) {
+  const min=Math.min(...data), max=Math.max(...data);
+  const counts=new Array(bins).fill(0);
+  data.forEach(v=>{ const i=Math.min(bins-1,Math.floor((v-min)/(max-min)*bins)); counts[i]++; });
+  const labels=Array.from({length:bins},(_,i)=>+(min+(i+0.5)*(max-min)/bins).toFixed(2));
+  return {labels,counts,min,max};
+}
+let charts=[null,null,null,null];
+function drawChart(id, data, showNormal, color) {
+  const canvas=document.getElementById(id);
+  const BINS=25;
+  const {labels,counts,min,max}=histogram(data,BINS);
+  const mu=data.reduce((a,b)=>a+b,0)/data.length;
+  const sigma=Math.sqrt(data.map(x=>(x-mu)**2).reduce((a,b)=>a+b,0)/data.length);
+  const binW=(max-min)/BINS;
+  const normalLine=labels.map(x=>normalPDF(x,mu,sigma)*data.length*binW);
+  const idx=['c0','c1','c2','c3'].indexOf(id);
+  if(charts[idx]) charts[idx].destroy();
+  charts[idx]=new Chart(canvas,{
+    data:{labels,datasets:[
+      {type:'bar',data:counts,backgroundColor:color+'55',borderColor:color,borderWidth:0.5,barPercentage:1,categoryPercentage:1},
+      ...(showNormal?[{type:'line',data:normalLine,borderColor:'#A32D2D',borderWidth:1.5,pointRadius:0,fill:false,tension:0.4}]:[])
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{x:{display:false},y:{display:false}}}
+  });
+}
+function runSim() {
+  const N=parseInt(document.getElementById('nsamples').value);
+  document.getElementById('nsamples-out').textContent=N;
+  drawChart('c0',Array.from({length:N},skewedSample),false,'#999');
+  drawChart('c1',sampleMeans(N,2),true,'#3B8BD4');
+  drawChart('c2',sampleMeans(N,10),true,'#3B8BD4');
+  drawChart('c3',sampleMeans(N,30),true,'#3B8BD4');
+}
+document.getElementById('nsamples').addEventListener('input',e=>{ document.getElementById('nsamples-out').textContent=e.target.value; });
+runSim();
+</script>
+</body>
+</html>
