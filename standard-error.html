@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Standard Error</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #fff; color: #1a1a1a; padding: 24px; }
+  h2 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+  p  { font-size: 13px; color: #666; margin-bottom: 16px; }
+  .chart-wrap { position: relative; width: 100%; height: 260px; }
+  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; color: #555; }
+  .controls input { flex: 1; }
+  .stats { display: flex; justify-content: center; gap: 32px; margin-top: 12px; }
+  .stat { text-align: center; }
+  .stat-label { font-size: 11px; color: #888; margin-bottom: 2px; }
+  .stat-value { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+  .stat-value.current { color: #A32D2D; }
+  .legend { display: flex; gap: 20px; justify-content: center; font-size: 12px; color: #666; margin: 10px 0; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+</style>
+</head>
+<body>
+<h2>Standard Error</h2>
+<p>Larger sample size → smaller SE → sample means cluster closer to the true population mean.</p>
+
+<div class="controls">
+  <span>Sample size n =</span>
+  <input type="range" min="2" max="100" value="10" id="n-slider" step="1">
+  <span id="n-out" style="min-width:36px;font-weight:600;">10</span>
+</div>
+
+<div class="chart-wrap">
+  <canvas id="se-chart"></canvas>
+</div>
+
+<div class="legend">
+  <span><span style="width:12px;height:12px;border-radius:2px;background:#3B8BD4;opacity:0.3;display:inline-block;"></span>n = 2</span>
+  <span><span style="width:12px;height:12px;border-radius:2px;background:#3B8BD4;opacity:0.55;display:inline-block;"></span>n = 10</span>
+  <span><span style="width:12px;height:12px;border-radius:2px;background:#A32D2D;opacity:0.5;display:inline-block;"></span><span id="current-legend">n = 10 (current)</span></span>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="stat-label">SE (n=2)</div><div class="stat-value" id="se2">—</div></div>
+  <div class="stat"><div class="stat-label">SE (n=10)</div><div class="stat-value" id="se10">—</div></div>
+  <div class="stat"><div class="stat-label" id="se-current-label">SE (n=10)</div><div class="stat-value current" id="se-current">—</div></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const sigma=3, mu=0;
+function se(n){ return sigma/Math.sqrt(n); }
+function normalCurve(mu,s,pts){
+  return Array.from({length:pts},(_,i)=>{
+    const x=-6+i*(12/(pts-1));
+    return Math.exp(-0.5*((x-mu)/s)**2)/(s*Math.sqrt(2*Math.PI));
+  });
+}
+const xs=Array.from({length:200},(_,i)=>+(-6+i*(12/199)).toFixed(3));
+let seChart;
+function buildChart(n){
+  const s2=se(2),s10=se(10),sn=se(n);
+  const y2=normalCurve(mu,s2,200), y10=normalCurve(mu,s10,200), yn=normalCurve(mu,sn,200);
+  if(seChart) seChart.destroy();
+  seChart=new Chart(document.getElementById('se-chart'),{
+    type:'line',
+    data:{labels:xs,datasets:[
+      {data:y2, borderColor:'#3B8BD4',borderWidth:1.5,backgroundColor:'#3B8BD418',fill:true,pointRadius:0,tension:0.4},
+      {data:y10,borderColor:'#3B8BD4',borderWidth:1.5,backgroundColor:'#3B8BD430',fill:true,pointRadius:0,tension:0.4},
+      {data:yn, borderColor:'#A32D2D',borderWidth:2.5,backgroundColor:'#A32D2D18',fill:true,pointRadius:0,tension:0.4},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{ticks:{maxTicksLimit:7,font:{size:11}},grid:{color:'rgba(0,0,0,0.05)'},title:{display:true,text:'Sample mean',font:{size:11}}},
+        y:{ticks:{maxTicksLimit:5,font:{size:11},callback:v=>v.toFixed(2)},grid:{color:'rgba(0,0,0,0.05)'}}
+      }}
+  });
+  document.getElementById('se2').textContent=se(2).toFixed(2);
+  document.getElementById('se10').textContent=se(10).toFixed(2);
+  document.getElementById('se-current').textContent=sn.toFixed(2);
+  document.getElementById('se-current-label').textContent='SE (n='+n+')';
+  document.getElementById('current-legend').textContent='n='+n+' (current)';
+  document.getElementById('n-out').textContent=n;
+}
+document.getElementById('n-slider').addEventListener('input',e=>buildChart(+e.target.value));
+buildChart(10);
+</script>
+</body>
+</html>
